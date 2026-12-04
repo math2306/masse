@@ -46,7 +46,7 @@ const online = () => !!(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey);
 async function rpc(fn, body) {
   const r = await fetch(CONFIG.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + CONFIG.supabaseAnonKey },
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseAnonKey, ...(CONFIG.supabaseAnonKey.startsWith('eyJ') ? { Authorization: 'Bearer ' + CONFIG.supabaseAnonKey } : {}) },
     body: JSON.stringify(body)
   });
   const txt = await r.text();
@@ -62,19 +62,19 @@ export async function syncNow() {
   syncing = true;
   try {
     if (!mem.cfg.claimed) {
-      const res = await rpc('claim', { secret: mem.cfg.secret });
+      const res = await rpc('masse_claim', { secret: mem.cfg.secret });
       if (res === 'taken') { setSync('error', 'Appli déjà liée à un autre appareil : ouvre ton lien secret'); syncing = false; return; }
       mem.cfg.claimed = true; save();
     }
     // Envoi des modifications locales
     for (const k of Object.keys(mem.dirty)) {
       const d = mem.docs[k]; if (!d) { delete mem.dirty[k]; continue; }
-      await rpc('push_doc', { secret: mem.cfg.secret, k, data: d.del ? { _del: true } : d.d, ts: d.t });
+      await rpc('masse_push', { secret: mem.cfg.secret, p_k: k, p_data: d.del ? { _del: true } : d.d, p_ts: d.t });
       if (mem.docs[k] && mem.docs[k].t === d.t) delete mem.dirty[k];
     }
     save();
     // Réception des modifications des autres appareils
-    const rows = await rpc('pull_docs', { secret: mem.cfg.secret, since: mem.cfg.lastPull || null });
+    const rows = await rpc('masse_pull', { secret: mem.cfg.secret, since: mem.cfg.lastPull || null });
     let changed = false, maxT = mem.cfg.lastPull;
     for (const row of rows || []) {
       const loc = mem.docs[row.k];
