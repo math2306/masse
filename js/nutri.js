@@ -99,7 +99,7 @@ export function shopWeekStart() { const st = settings(), t = today(); let d = t;
 export function needs(fromDate, days = 7) {
   const p = plan(), out = {}; // f -> {g, uses:[{date,slot}]}
   for (let i = 0; i < days; i++) {
-    const date = addDays(fromDate, i), day = p[dow(date)];
+    const date = addDays(fromDate, i), day = dayPlan(date);
     day.forEach((s, si) => s.ing.forEach(([f, g]) => { (out[f] = out[f] || { g: 0, uses: [] }); out[f].g += +g; out[f].uses.push({ date, si, g: +g }); }));
   }
   return out;
@@ -144,7 +144,7 @@ export const recipesWith = f => Object.values(RECIPES).filter(r => r.ing.some(i 
 // ---------- Journal ----------
 export const log = date => S.get('f:' + date) || { date, meals: {}, extra: {} };
 export function consumed(date) {
-  const l = log(date), day = plan()[dow(date)];
+  const l = log(date), day = dayPlan(date);
   const meals = day.map((s, si) => { const pc = l.meals[si] ?? 0; const m = slotMac(s); return { k: m.k * pc, p: m.p * pc, c: m.c * pc, f: m.f * pc }; });
   const e = l.extra || {};
   return sum([...meals, { k: +e.k || 0, p: +e.p || 0, c: +e.c || 0, f: +e.f || 0 }]);
@@ -205,4 +205,37 @@ export function applyCarbChange(dc) {
     tgt.forEach(it => { const c = food(it[0]).c || 1, delta = dc / tgt.length / (c / 100); it[1] = Math.max(10, Math.round((+it[1] + delta) / 10) * 10); });
   });
   savePlan(days);
+}
+
+// ---------- Calendrier de la semaine (étape 3) ----------
+// cal:<lundi> = { meals: {"jour-repas": [jourSource, repasSource]}, sess: {indexSéance: date}, skip: {indexSéance: true} }
+export const cal = ws => S.get('cal:' + ws) || {};
+export function dayPlan(date) {
+  const p = plan(), d = dow(date), m = cal(monday(date)).meals || {};
+  return p[d].map((s, si) => { const o = m[d + '-' + si]; return o && p[o[0]] && p[o[0]][o[1]] ? p[o[0]][o[1]] : s; });
+}
+export const mealSrc = (ws, d, si) => ((cal(ws).meals || {})[d + '-' + si]) || [d, si];
+export function swapMeals(ws, a, b) {
+  const c = cal(ws), m = { ...(c.meals || {}) }, sa = mealSrc(ws, a[0], a[1]), sb = mealSrc(ws, b[0], b[1]);
+  m[a[0] + '-' + a[1]] = sb; m[b[0] + '-' + b[1]] = sa;
+  for (const [k, v] of Object.entries(m)) if (k === v[0] + '-' + v[1]) delete m[k];
+  S.put('cal:' + ws, { ...c, meals: m });
+}
+export const sessDate = (ws, i) => ((cal(ws).sess || {})[i]) || addDays(ws, i);
+export const sessSkip = (ws, i) => !!((cal(ws).skip || {})[i]);
+export function moveSess(ws, i, date) { const c = cal(ws), sk = { ...(c.skip || {}) }; delete sk[i]; S.put('cal:' + ws, { ...c, sess: { ...(c.sess || {}), [i]: date }, skip: sk }); }
+export function skipSess(ws, i, v = true) { const c = cal(ws), sk = { ...(c.skip || {}) }; if (v) sk[i] = true; else delete sk[i]; S.put('cal:' + ws, { ...c, skip: sk }); }
+export const sessDone = (ws, i) => sessions().some(s => s.day === i && s.date >= ws && s.date <= addDays(ws, 6));
+
+// ---------- Récupération (étape 3) ----------
+export const recups = () => S.list('r:').filter(r => r.date).sort((a, b) => a.date < b.date ? -1 : 1);
+export const recup = date => S.get('r:' + date) || null;
+export function readiness(date = today()) {
+  const r = recup(date); if (!r) return null;
+  const bad = [];
+  if (isFinite(r.sleep) && r.sleep < 6) bad.push('nuit courte');
+  if (r.energy && r.energy <= 2) bad.push('énergie basse');
+  if (r.sore && r.sore >= 4) bad.push('fortes courbatures');
+  if (r.stress && r.stress >= 4) bad.push('stress élevé');
+  return { r, bad, low: bad.length >= 2 || (isFinite(r.sleep) && r.sleep < 5) };
 }

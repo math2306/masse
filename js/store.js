@@ -2,6 +2,16 @@
 import { CONFIG } from './config.js';
 
 const LS = 'masse:v1';
+// Les photos (clés « ph: ») ne vont pas dans localStorage (trop petit) : image dans IndexedDB, infos dans les docs.
+const IMG = 'ph:';
+let idbP = null;
+function idb() { return idbP || (idbP = new Promise((ok, ko) => { const r = indexedDB.open('masse-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); })); }
+async function idbDo(mode, fn) { const db = await idb(); return new Promise((ok, ko) => { const tx = db.transaction('img', mode), st = tx.objectStore('img'), req = fn(st); tx.oncomplete = () => ok(req && req.result); tx.onerror = () => ko(tx.error); }); }
+export const getPhoto = k => idbDo('readonly', st => st.get(k)).catch(() => null);
+const setPhoto = (k, v) => idbDo('readwrite', st => st.put(v, k));
+const delPhoto = k => idbDo('readwrite', st => st.delete(k)).catch(() => {});
+export async function putPhoto(k, meta, dataUrl) { await setPhoto(k, dataUrl); put(k, meta); }
+export async function removePhoto(k) { await delPhoto(k); del(k); }
 let mem = { docs: {}, dirty: {}, cfg: {} };
 const listeners = new Set();
 let pushTimer = null, syncing = false;
@@ -69,7 +79,9 @@ export async function syncNow() {
     // Envoi des modifications locales
     for (const k of Object.keys(mem.dirty)) {
       const d = mem.docs[k]; if (!d) { delete mem.dirty[k]; continue; }
-      await rpc('masse_push', { secret: mem.cfg.secret, p_k: k, p_data: d.del ? { _del: true } : d.d, p_ts: d.t });
+      let data = d.del ? { _del: true } : d.d;
+      if (!d.del && k.startsWith(IMG)) { const img = await getPhoto(k); if (!img) { delete mem.dirty[k]; continue; } data = { ...d.d, img }; }
+      await rpc('masse_push', { secret: mem.cfg.secret, p_k: k, p_data: data, p_ts: d.t });
       if (mem.docs[k] && mem.docs[k].t === d.t) delete mem.dirty[k];
     }
     save();
@@ -79,6 +91,7 @@ export async function syncNow() {
     for (const row of rows || []) {
       const loc = mem.docs[row.k];
       if (!mem.dirty[row.k] && (!loc || loc.t < row.updated_at)) {
+        if (row.k.startsWith(IMG)) { if (row.data && row.data._del) await delPhoto(row.k); else if (row.data && row.data.img) { await setPhoto(row.k, row.data.img); const { img, ...meta } = row.data; row.data = meta; } }
         mem.docs[row.k] = row.data && row.data._del ? { d: null, t: row.updated_at, del: true } : { d: row.data, t: row.updated_at };
         changed = true;
       }
