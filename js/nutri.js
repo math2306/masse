@@ -239,3 +239,16 @@ export function readiness(date = today()) {
   if (r.stress && r.stress >= 4) bad.push('stress élevé');
   return { r, bad, low: bad.length >= 2 || (isFinite(r.sleep) && r.sleep < 5) };
 }
+
+// ---------- Ce qu'il me manque ----------
+// Besoins des repas pas encore mangés sur la période, moins le stock.
+export function missing(days) {
+  const t = today(), need = {};
+  for (let i = 0; i < days; i++) {
+    const date = addDays(t, i), l = log(date);
+    dayPlan(date).forEach((sl, si) => { if (l.meals[si] > 0) return; sl.ing.forEach(([f, g]) => { need[f] = (need[f] || 0) + (+g || 0); }); });
+  }
+  return Object.entries(need).map(([f, g]) => ({ f, need: g, have: stockQty(f), miss: Math.max(0, g - stockQty(f)) })).filter(x => x.miss > 0.5)
+    .sort((a, b) => food(a.f).cat.localeCompare(food(b.f).cat, 'fr') || food(a.f).n.localeCompare(food(b.f).n, 'fr'));
+}
+export function missingDays(k) { const t = today(); if (k === 'jour') return 1; if (k === 'semaine') return 7; let d = 1; while (d < 7 && dow(addDays(t, d)) !== settings().shopDay) d++; return d; }
