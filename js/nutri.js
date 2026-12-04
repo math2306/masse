@@ -1,4 +1,5 @@
 // Calculs : macros, portions, remplacements, rééquilibrage, courses, stock, analyse.
+import { OLD_WEEK } from './oldmenu.js';
 import { FOODS, RECIPES, DEFAULT_PLAN } from './data.js';
 import * as S from './store.js';
 
@@ -27,7 +28,7 @@ export const eur = k => (prices()[k] ?? food(k).eur);
 export const mac = (f, g) => { const x = food(f), q = (+g || 0) / 100; return { k: x.k * q, p: x.p * q, c: x.c * q, f: x.f * q }; };
 export const sum = arr => arr.reduce((a, m) => ({ k: a.k + m.k, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }), { k: 0, p: 0, c: 0, f: 0 });
 export const ingMac = ing => sum(ing.map(([f, g]) => mac(f, g)));
-export const slotMac = s => ingMac(s.ing);
+export const slotMac = s => s.old ? s.mac : ingMac(s.ing);
 export const dayMac = d => sum(d.map(slotMac));
 export const cost = ing => ing.reduce((a, [f, g]) => a + (+g || 0) / 1000 * eur(f), 0);
 
@@ -211,6 +212,7 @@ export function applyCarbChange(dc) {
 // cal:<lundi> = { meals: {"jour-repas": [jourSource, repasSource]}, sess: {indexSéance: date}, skip: {indexSéance: true} }
 export const cal = ws => S.get('cal:' + ws) || {};
 export function dayPlan(date) {
+  if (!planStarted(date)) return OLD_WEEK[dow(date)];
   const p = plan(), d = dow(date), m = cal(monday(date)).meals || {};
   return p[d].map((s, si) => { const o = m[d + '-' + si]; return o && p[o[0]] && p[o[0]][o[1]] ? p[o[0]][o[1]] : s; });
 }
