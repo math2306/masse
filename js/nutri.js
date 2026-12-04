@@ -4,7 +4,7 @@ import * as S from './store.js';
 
 export const SLOTS = ['Petit-déjeuner', 'Collation', 'Déjeuner', 'Goûter', 'Dîner'];
 export const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-export const DEF_SET = { start: 70, startDate: '2026-11-26', goal: 80, height: 185, kcal: 3010, p: 140, c: 500, f: 50, rateMin: 0.25, rateMax: 0.5, budgetMin: 50, budgetMax: 80, shopDay: 5 };
+export const DEF_SET = { start: 70, startDate: '2026-11-26', goal: 80, height: 185, kcal: 3010, p: 140, c: 500, f: 50, rateMin: 0.25, rateMax: 0.5, budgetMin: 50, budgetMax: 80, shopDay: 5, planStart: '2026-12-07' };
 
 // ---------- Dates ----------
 export const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 6e4); return z.toISOString().slice(0, 10); };
@@ -105,7 +105,7 @@ export function needs(fromDate, days = 7) {
   return out;
 }
 export function shoppingList() {
-  const start = shopWeekStart(), need = needs(start), lines = [];
+  const ps = settings().planStart, sw = shopWeekStart(), start = ps && ps > today() && ps > sw ? ps : sw, need = needs(start), lines = [];
   for (const [f, n] of Object.entries(need)) {
     const fd = food(f), have = stockQty(f), toBuy = Math.max(0, n.g - have);
     const packs = toBuy > 0 ? Math.ceil(toBuy / fd.pack - 0.02) : 0;
@@ -242,8 +242,9 @@ export function readiness(date = today()) {
 
 // ---------- Ce qu'il me manque ----------
 // Besoins des repas pas encore mangés sur la période, moins le stock.
+export const planStarted = (date = today()) => !settings().planStart || date >= settings().planStart;
 export function missing(days) {
-  const t = today(), need = {};
+  const ps = settings().planStart, t = ps && ps > today() ? ps : today(), need = {};
   for (let i = 0; i < days; i++) {
     const date = addDays(t, i), l = log(date);
     dayPlan(date).forEach((sl, si) => { if (l.meals[si] > 0) return; sl.ing.forEach(([f, g]) => { need[f] = (need[f] || 0) + (+g || 0); }); });
@@ -251,4 +252,4 @@ export function missing(days) {
   return Object.entries(need).map(([f, g]) => ({ f, need: g, have: stockQty(f), miss: Math.max(0, g - stockQty(f)) })).filter(x => x.miss > 0.5)
     .sort((a, b) => food(a.f).cat.localeCompare(food(b.f).cat, 'fr') || food(a.f).n.localeCompare(food(b.f).n, 'fr'));
 }
-export function missingDays(k) { const t = today(); if (k === 'jour') return 1; if (k === 'semaine') return 7; let d = 1; while (d < 7 && dow(addDays(t, d)) !== settings().shopDay) d++; return d; }
+export function missingDays(k) { const ps = settings().planStart; if (ps && ps > today() && k !== 'jour') return 7; const t = ps && ps > today() ? ps : today(); if (k === 'jour') return 1; if (k === 'semaine') return 7; let d = 1; while (d < 7 && dow(addDays(t, d)) !== settings().shopDay) d++; return d; }
