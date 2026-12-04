@@ -158,3 +158,17 @@ legend{font:700 18px 'Barlow Condensed',system-ui,sans-serif;padding:0 6px}
 @media(max-width:520px){.fiche-top{grid-template-columns:1fr}.bodymap{max-width:260px;margin:auto;display:block}}
 .skip{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin:2px 0 6px}.skip input{width:auto;min-height:0}
 .ex h3{min-width:0;overflow-wrap:anywhere}.lnk{white-space:normal}
+/* Étape 3 : calendrier, récupération, photos */
+.calg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:12px}
+.cday h3{margin:0}.cday.today{border-color:rgba(255,75,62,.55)}
+.cs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;padding:8px 10px;border-radius:12px;background:var(--pan3);margin:8px 0;font-weight:600;font-size:14px}
+.cs span:first-child{display:flex;align-items:center;gap:6px;min-width:0}.cs svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
+.cs.ok{background:rgba(53,208,127,.12)}.cs.bad{background:rgba(255,75,62,.12)}.cs.rest{color:var(--mut);font-weight:500}
+.cm{list-style:none;padding:0;margin:0}.cm li{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.cm li.sel{background:rgba(255,75,62,.1);border-radius:8px}.cm .slot{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.cm .nm{min-width:0;overflow-wrap:anywhere}
+.miss{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.miss p{margin:0 0 6px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cmp figure,.phg figure{margin:0}
+.cmp img,.phg img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:var(--pan3);display:block}
+.cmp .empty{aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;text-align:center}
+figcaption{font-size:13px;color:var(--mut);margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:12px}
