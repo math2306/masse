@@ -15,7 +15,7 @@ export async function removePhoto(k) { await delPhoto(k); del(k); }
 let mem = { docs: {}, dirty: {}, cfg: {} };
 const listeners = new Set();
 let pushTimer = null, syncing = false;
-export const sync = { state: 'local', msg: 'Sur cet appareil', last: null };
+export const sync = { state: 'local', msg: 'Sur cet appareil', last: null, unlinked: false };
 
 function load() {
   try { const m = JSON.parse(localStorage.getItem(LS) || 'null'); if (m && m.docs) mem = { docs: m.docs, dirty: m.dirty || {}, cfg: m.cfg || {} }; } catch (e) {}
@@ -44,6 +44,11 @@ export const cfg = () => mem.cfg;
 // ---------- Clé secrète ----------
 function newSecret() { const a = new Uint8Array(32); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
 export function secret() { return mem.cfg.secret; }
+// Relier cet appareil en collant le lien secret (utile pour l'appli de l'écran d'accueil iPhone, qui a sa propre mémoire)
+export function linkWith(text) {
+  const m = String(text || '').match(/[0-9a-f]{64}/i); if (!m) return false;
+  mem.cfg.secret = m[0].toLowerCase(); mem.cfg.claimed = false; mem.cfg.lastPull = null; save(); syncNow(); return true;
+}
 export function linkUrl() { return location.origin + location.pathname + '#cle=' + mem.cfg.secret; }
 function readHashKey() {
   const m = location.hash.match(/^#cle=([0-9a-f]{64})$/);
@@ -73,7 +78,8 @@ export async function syncNow() {
   try {
     if (!mem.cfg.claimed) {
       const res = await rpc('masse_claim', { secret: mem.cfg.secret });
-      if (res === 'taken') { setSync('error', 'Appli déjà liée à un autre appareil : ouvre ton lien secret'); syncing = false; return; }
+      if (res === 'taken') { sync.unlinked = true; setSync('error', 'Cet appareil n’est pas encore relié à ton carnet'); syncing = false; return; }
+      sync.unlinked = false;
       mem.cfg.claimed = true; save();
     }
     // Envoi des modifications locales
@@ -103,7 +109,7 @@ export async function syncNow() {
     if (changed) emit();
   } catch (e) {
     console.error(e);
-    if (String(e.message).includes('denied')) setSync('error', 'Clé refusée par le serveur : ouvre ton lien secret');
+    if (String(e.message).includes('denied')) { sync.unlinked = true; setSync('error', 'Cet appareil n’est pas encore relié à ton carnet'); }
     else setSync('offline', 'Serveur injoignable : enregistré sur le téléphone, nouvel essai bientôt');
   }
   syncing = false;
